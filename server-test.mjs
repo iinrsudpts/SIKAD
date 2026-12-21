@@ -1,0 +1,30 @@
+import worker from './dist/_worker.js'
+import assert from 'node:assert/strict'
+let uid=crypto.randomUUID(),env={SUPABASE_URL:'https://example.supabase.co',SUPABASE_SECRET_KEY:'fake-secret',SUPABASE_PUBLISHABLE_KEY:'fake-pub',SIKAD_USER_ID:uid},rows=[],files=new Map()
+global.fetch=async(url,o)=>{
+ let u=new URL(url)
+ if(u.pathname==='/auth/v1/user')return Response.json({id:o.headers.Authorization==='Bearer good'?uid:'other'})
+ if(u.pathname==='/auth/v1/token')return Response.json({user:{id:uid},access_token:'good',expires_in:600})
+ assert.equal(o.headers.apikey,'fake-secret')
+ if(u.pathname.startsWith('/storage/')){
+ if(o.method==='POST')files.set(url,o.body)
+ return new Response(files.get(url))
+ }
+ if(o.method==='POST'){rows.push(...JSON.parse(o.body));return new Response(null,{status:201})}
+ return Response.json(rows.slice(+u.searchParams.get('offset')))
+}
+let send=(body,token='good',path='book?book=2026')=>worker.fetch(new Request('https://app.test/api/'+path,{method:body?'POST':'GET',headers:{Origin:'https://app.test',Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}),env)
+assert.equal((await send({},'','login')).status,200)
+assert.equal((await send(undefined,'bad')).status,401)
+let event=(op,extra)=>({op,date:'2026-01-01',id:crypto.randomUUID(),...extra})
+let init={version:0,items:[event('Profil',{bank:5000,cash:0,tax:0,advance:0,name:'Tes'}),event('Anggaran',{code:'5',desc:'ATK',amt:4000})]}
+assert.equal((await send(init)).status,200)
+assert.equal((await send(init)).status,409)
+let data={version:2,items:[event('Transaksi',{no:'A1',kind:1,desc:'ATK',amt:5000,cut:0,via:'Bank',code:'5',file:'data:application/pdf;base64,JVBERi0='})]}
+assert.equal((await send(data)).status,422)
+data.items[0].amt=2000
+assert.equal((await send(data)).status,200)
+let list=await (await send()).json()
+assert.equal(list.length,3)
+assert.equal(await (await send(undefined,'good','file?book=2026&id='+list[2].file)).text(),'%PDF-')
+console.log('Simulasi API berhasil')
