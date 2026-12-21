@@ -1,4 +1,22 @@
-# SIKAD Chapter 1 • Uji online 0.2
+# Memperbarui SIKAD dari 0.2 ke 0.3
+
+Untuk instalasi yang sudah berjalan, cukup unggah seluruh isi hasil ekstraksi ke akar repositori iinrsudpts/SIKAD pada cabang main. Pertahankan folder dist. Pastikan budget.mjs, rupiah.mjs dan components.jsx berada sejajar dengan package.json. Commit sekali. Tunggu deployment Cloudflare Pages sukses, lalu muat ulang halaman. Periksa tulisan Versi uji 0.3 di halaman masuk. Seluruh pengaturan lama tetap dipakai. Tidak ada perubahan skema, jangan jalankan ulang setup.sql.
+
+## Memperbaiki pagu Rp5 juta
+
+1. Pilih Buku 2025 dan bulan saat pagu dicatat. Buka Anggaran dan temukan rekening ATK yang bernilai Rp5.000.000.
+2. Klik Edit. Kode rekening terkunci. Ganti nominal dengan 50000000. Pastikan muncul Rp50.000.000 dan Lima puluh juta rupiah.
+3. Isi alasan koreksi, misalnya Salah input jumlah nol. Pilih Periksa dahulu. Selisih yang diharapkan adalah +Rp45.000.000. Kembali untuk memperbaiki atau pilih Ya, simpan.
+4. Periksa riwayat pagu dan sisa anggaran. Jika belum ada belanja, sisa pagu Rp50.000.000. Saldo bank dan kas tidak berubah.
+
+Gunakan Revisi untuk perubahan resmi dengan dasar dokumen. Nilai pengganti adalah total baru. Hapus menonaktifkan rekening dalam periode yang dipilih dan menyimpan riwayat. Rekening dengan transaksi belanja atau SPJ panjar aktif tidak bisa dihapus. Buku yang ditutup tidak dapat dikoreksi pada bulan tersebut. Perubahan berlaku mulai bulan terpilih, paling awal tanggal mulai pembukuan. Catatan lama tanpa jenis perubahan tetap ditampilkan sebagai pagu awal atau perubahan lama.
+
+Masukkan rupiah bulat. Tempel nominal seperti Rp50.000.000 atau 50000000. Pada pemeriksaan nominal gunakan Kembali untuk mengubahnya. Untuk menambahkan rekening berbeda gunakan Tambah pagu. Jangan mengulangi Tambah pagu untuk kode yang sudah aktif.
+
+---
+## Instalasi baru saja
+
+# SIKAD Chapter 1 • Uji online 0.3
 
 Bendahara Pengeluaran BLUD RSUD dr. Achmad Diponegoro Putussibau
 

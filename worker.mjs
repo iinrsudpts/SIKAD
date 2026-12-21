@@ -3,7 +3,7 @@ const json=(x,status=200)=>Response.json(x,{status,headers:{'cache-control':'pri
 const uuid=/^[a-f0-9-]{36}$/i
 function parse(raw,actor){
  let e={actor,at:new Date().toISOString()}
- for(let k of 'id op date name nip no place code unit desc reason party via note ref bank cash advance tax amt cut kind'.split(' ')){
+ for(let k of 'id op date mode before name nip no place code unit desc reason party via note ref bank cash advance tax amt cut kind'.split(' ')){
  if(raw[k]!==undefined)e[k]=raw[k]
  }
  if(!uuid.test(e.id)||typeof e.id!=='string'||e.ref!==undefined&&e.ref!=='awal'&&!uuid.test(e.ref)||e.op==='Transaksi'&&typeof e.no!=='string')throw Error('Identitas transaksi tidak sesuai')
@@ -74,7 +74,7 @@ async function run(req,env){
  uploads.push([e.file,m[1],Uint8Array.from(bin,c=>c.charCodeAt(0))])
  }
  }
- events=apply(events,e,book)
+ events=apply(events,e,book,version===0&&items.length>1)
  records.push({book,actor:user,seq:events.length,payload:e})
  }
  }catch(e){return json(e.message,422)}
