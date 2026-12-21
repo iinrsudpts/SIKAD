@@ -1,12 +1,13 @@
+import {taxes} from './finance.mjs'
 import {budgets,checkBudget} from './budget.mjs'
 export const types=['Dana masuk','Belanja','Tarik tunai','Setor tunai','Setor pajak','Beri panjar','SPJ panjar','Kembali panjar']
 export function state(events){
  let s={bank:0,cash:0,tax:0,advance:0,name:'',nip:'',bud:budgets(events).active,tx:[],checks:{},lock:'',events}
  for(let e of events){
- if(e.op==='Profil')Object.assign(s,{name:e.name,nip:e.nip,bank:e.bank,cash:e.cash,tax:e.tax,advance:e.advance,start:e.date})
- if(e.op==='Transaksi')s.tx.push({...e})
+ if(e.op==='Profil')Object.assign(s,{name:e.name,bankname:e.bankname,nip:e.nip,bank:e.bank,cash:e.cash,tax:e.tax,advance:e.advance,start:e.date})
+ if(e.op==='Transaksi')s.tx.push({...e,file:e.docs?.[0]?.id||e.file,docs:[...(e.docs||[])]})
  if(e.op==='Batal')s.tx.find(t=>t.id===e.ref).void=e.reason
- if(e.op==='Bukti')Object.assign(s.tx.find(t=>t.id===e.ref),{file:e.file,place:e.place})
+ if(e.op==='Bukti'){let a=s.tx.find(t=>t.id===e.ref);a.docs.push(...(e.docs||[]));a.place=e.place||a.place;a.file=a.docs[0]?.id||a.file}
  if(e.op==='Periksa')s.checks[e.date]=e
  if(e.op==='Tutup')s.lock=e.date
  }
@@ -39,19 +40,23 @@ export function calc(s,end='9999-99-99'){
 export function apply(events,e,y,legacy=false){
  const ok=(v,m)=>{if(!v)throw Error(m)},money=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e14
  let s=state(events)
+ ok(!events.some(x=>x.id===e.id),'Catatan sudah tersimpan. Muat ulang buku.')
  ok(typeof e.date==='string'&&e.date.startsWith(y+'-')&&/^\d{4}-\d\d-\d\d$/.test(e.date)&&new Date(e.date).toISOString().slice(0,10)===e.date,'Tanggal tidak sesuai tahun buku')
  let month=e.date.slice(0,7)
  ok(month>s.lock,'Periode sudah ditutup')
  ok(e.op==='Profil'||s.start,'Atur saldo awal terlebih dahulu')
  if(s.start)ok(e.date>=s.start,'Sebelum tanggal awal')
- for(let v of Object.values(e))ok(typeof v==='number'||typeof v==='string'&&(v.length<=400||v===e.file&&v.length<7100000),'Data tidak valid')
+ if(e.docs!==undefined)ok(['Bukti','Transaksi'].includes(e.op)&&Array.isArray(e.docs)&&e.docs.length<=5&&e.docs.every(d=>typeof d.name==='string'&&d.name.length<=180&&typeof d.id==='string'&&d.id.length<=64),'Lampiran tidak valid')
+ if(e.taxes!==undefined)ok(e.op==='Transaksi'&&e.kind===1&&taxes(e.taxes)===e.cut,'Jumlah potongan berbeda')
+ for(let [field,v] of Object.entries(e))if(!['docs','taxes'].includes(field))ok(typeof v==='number'||typeof v==='string'&&(v.length<=400||v===e.file&&v.length<7100000),'Data tidak valid')
  switch(e.op){
+ case 'Master':ok(e.party||e.unit,'Isi minimal penyedia atau unit');break
  case 'Profil':ok(!s.start&&e.name&&[e.cash,e.bank,e.tax,e.advance].every(money)&&e.tax<=e.bank+e.cash,'Periksa profil dan saldo awal');break
  case 'Anggaran':if(!legacy||e.mode)checkBudget(s,e);ok(money(e.amt)&&/^\d[\d.]*$/.test(e.code)&&typeof e.desc==='string'&&e.desc.trim(),'Periksa kode dan anggaran');break
  case 'Transaksi':
  ok(types[e.kind]&&Number.isInteger(e.kind)&&money(e.amt)&&e.amt&&money(e.cut)&&e.cut<=e.amt&&(e.kind===1||!e.cut)&&e.desc&&e.no&&!e.void&&['Bank','Tunai'].includes(e.via),'Periksa nominal, metode dan uraian')
  ok(!s.tx.some(t=>t.no.toLowerCase()===e.no.toLowerCase()),'Nomor bukti sudah dipakai');break
- case 'Bukti':case 'Batal':ok(s.tx.some(t=>t.id===e.ref&&t.date===e.date&&!t.void)&&(e.op==='Batal'?e.reason:e.file||e.place),'Referensi atau alasan tidak valid');break
+ case 'Bukti':case 'Batal':ok(s.tx.some(t=>t.id===e.ref&&t.date===e.date&&!t.void)&&(e.op==='Batal'?e.reason:e.docs?.length||e.file||e.place),'Referensi atau alasan tidak valid');break
  case 'Periksa':case 'Tutup':{
  let c=calc(s,e.date),check=s.checks[e.date]
  ok(e.date===new Date(Date.UTC(+y,+month.slice(-2),0)).toISOString().slice(0,10),'Gunakan akhir bulan')

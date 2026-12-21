@@ -1,5 +1,5 @@
-import {apply,demo} from './core.mjs'
-let token='',sample
+
+let token=''
 async function call(path,body,file=false){
  let r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
  if(r.status===401&&token){location.reload();throw Error('Sesi berakhir')}
@@ -10,9 +10,9 @@ export async function login(email,password){
  let x=await call('login',{email,password});token=x.token
  setTimeout(()=>location.reload(),x.ttl*1000)
 }
-export function access(book){return book==='demo2026'?Promise.resolve(sample??=demo()):call('book?book='+book)}
+export function access(book){return call('book?book='+book)}
 export async function append(book,n,e){
- if(book==='demo2026')return sample=apply(sample,e,'2026')
+
  return call('book?book='+book,{version:n,items:[e]})
 }
 export async function restore(book,list){
@@ -26,6 +26,6 @@ export async function file(book,id){
 }
 export async function backup(book){
  let a=await access(book)
- for(let e of a)if(e.file)e.file=await file(book,e.file)
- return JSON.stringify({app:'SIKAD1',year:book,events:a})
+ for(let e of a)for(let d of e.docs||[])d.data=await file(book,d.id)
+ return JSON.stringify({app:'SIKAD-UJI4',year:book,events:a})
 }

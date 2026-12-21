@@ -3,10 +3,12 @@ const json=(x,status=200)=>Response.json(x,{status,headers:{'cache-control':'pri
 const uuid=/^[a-f0-9-]{36}$/i
 function parse(raw,actor){
  let e={actor,at:new Date().toISOString()}
- for(let k of 'id op date mode before name nip no place code unit desc reason party via note ref bank cash advance tax amt cut kind'.split(' ')){
+ for(let k of 'id op date mode address identity paybank account holder bankname before name nip no place code unit desc reason party via note ref bank cash advance tax amt cut kind'.split(' ')){
  if(raw[k]!==undefined)e[k]=raw[k]
  }
+ if(['party','unit','account','paybank','address','holder','identity','bankname','no','desc','note','place'].some(k=>e[k]!==undefined&&typeof e[k]!=='string'))throw Error('Periksa teks isian')
  if(!uuid.test(e.id)||typeof e.id!=='string'||e.ref!==undefined&&e.ref!=='awal'&&!uuid.test(e.ref)||e.op==='Transaksi'&&typeof e.no!=='string')throw Error('Identitas transaksi tidak sesuai')
+ if(raw.taxes!==undefined)e.taxes=raw.taxes.map(({type,value,rate,base})=>rate===undefined?{type,value}:{type,value,rate,base})
  return e
 }
 async function run(req,env){
@@ -37,7 +39,7 @@ async function run(req,env){
  let book=q.get('book')
  if(!/^20\d\d$/.test(book))return json('Periksa tahun.',400)
  let admin=(p,opts={})=>fetch(base+p,{...opts,headers:{apikey:secret,...opts.headers}})
- let storage='/storage/v1/object/sikad-bukti/'+book+'/'
+ let storage='/storage/v1/object/sikad-bukti/uji-v4/'+user+'/'+book+'/'
  if(path==='/api/file'&&req.method==='GET'){
  let id=q.get('id')
  if(!uuid.test(id))return json('ID tidak sesuai',400)
@@ -46,10 +48,10 @@ async function run(req,env){
  return new Response(f.body,{headers:{'Content-Type':f.headers.get('Content-Type')||'application/octet-stream','Cache-Control':'no-store','Content-Disposition':'attachment','X-Content-Type-Options':'nosniff'}})
  }
  if(path!=='/api/book'||!['GET','POST'].includes(req.method))return json('Rute tidak tersedia',404)
- let events=[],table='/rest/v1/sikad_journal'
+ let events=[],table='/rest/v1/sikad_uji_bendahara'
  for(;;){
- let r=await admin(table+'?select=seq,payload&book=eq.'+book+'&order=seq.asc&limit=500&offset='+events.length)
- if(!r.ok)throw Error()
+ let r=await admin(table+'?select=seq,payload&actor=eq.'+user+'&book=eq.'+book+'&order=seq.asc&limit=500&offset='+events.length)
+ if(!r.ok)return json('Jurnal uji belum dapat dibuka. Periksa UJI-BENDAHARA.sql dan akses Supabase.',502)
  let batch=await r.json()
  if(!batch.length)break
  for(let x of batch){if(x.seq!==events.length+1)throw Error();events.push(x.payload)}
@@ -57,24 +59,33 @@ async function run(req,env){
  if(req.method==='GET')return json(events)
  let {version,items}=await req.json()
  if(version!==events.length)return json('Buku berubah. Muat ulang dan periksa nomor bukti.',409)
+ if(req.headers.get('content-length')>24000000)return json('Ukuran permintaan terlalu besar',413)
  if(!Array.isArray(items)||!items.length||items.length>(version?1:500))return json('Jumlah catatan tidak sesuai',400)
  let records=[],uploads=[]
  try{
  for(let raw of items){
  let e=parse(raw,user)
- if(raw.file){
- if(!['Transaksi','Bukti'].includes(e.op))throw Error('Jenis bukti tidak sesuai')
- if(uuid.test(raw.file)&&events.some(t=>t.file===raw.file&&(t.id===e.ref||t.ref===e.ref&&e.ref)))e.file=raw.file
- else{
- let m=/^data:(application\/pdf|image\/(?:png|jpeg));base64,/.exec(raw.file)
- if(!m||raw.file.length>7000000)throw Error('Berkas tidak sesuai')
- let bin=atob(raw.file.slice(m[0].length))
+ if(e.op==='Bukti'&&!raw.docs?.length&&!e.place)throw Error('Pilih berkas atau isi lokasi arsip')
+ if(raw.docs!==undefined){
+ if(!Array.isArray(raw.docs)||raw.docs.length>5)throw Error('Maksimal 5 lampiran per penyimpanan')
+ e.docs=[]
+ let totalBytes=0
+ for(let doc of raw.docs){
+ if(typeof doc.name!=='string'||!doc.name.trim()||doc.name.length>180||typeof doc.data!=='string')throw Error('Data berkas tidak sesuai')
+ let m=/^data:(application\/pdf|image\/(?:png|jpeg));base64,/.exec(doc.data)
+ if(!m||doc.data.length>7000000)throw Error('Berkas tidak sesuai')
+ let bin=atob(doc.data.slice(m[0].length))
+ totalBytes+=bin.length
+ if(totalBytes>10485760)throw Error('Maksimal 10 MB sekali unggah')
  if(bin.length>5242880||!bin.startsWith({'application/pdf':'%PDF-','image/jpeg':'\xff\xd8\xff','image/png':'\x89PNG'}[m[1]]))throw Error('Periksa isi lampiran')
- e.file=crypto.randomUUID()
- uploads.push([e.file,m[1],Uint8Array.from(bin,c=>c.charCodeAt(0))])
+ let id=crypto.randomUUID()
+ e.docs.push({id,name:doc.name})
+ uploads.push([id,m[1],Uint8Array.from(bin,c=>c.charCodeAt(0))])
  }
  }
- events=apply(events,e,book,version===0&&items.length>1)
+ if(raw.file)throw Error('Gunakan cadangan uji versi 0.4')
+ if(e.op==='Transaksi'&&e.kind===1&&e.cut&&!e.taxes?.length)throw Error('Rincian potongan wajib diisi')
+  events=apply(events,e,book)
  records.push({book,actor:user,seq:events.length,payload:e})
  }
  }catch(e){return json(e.message,422)}
