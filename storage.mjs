@@ -1,14 +1,44 @@
-
-let token=''
+const sessionLock=f=>navigator.locks?navigator.locks.request('sikad-auth',f):f()
+async function request(path,body){
+ try{
+  return await fetch('/api/'+path,{method:body?'POST':'GET',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Sikad':'1'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
+ }catch{throw Error('Koneksi terputus. Periksa jaringan dan jurnal sebelum mengulang transaksi.')}
+}
+export function session(){
+ return sessionLock(async()=>{
+  let r=await request('session',{})
+  if(r.status===401||r.status===403)return false
+  if(!r.ok)throw Error('Belum dapat memeriksa sesi. Coba lagi.')
+  return (await r.json()).active===true
+ })
+}
+function end(){window.dispatchEvent(new Event('sikad-end'))}
+window.addEventListener('storage',e=>{if(e.key==='sikad-logout')end()})
+export async function logout(){
+ try{
+  let r=await sessionLock(()=>request('logout',{}))
+  if(!r.ok)throw Error('Server tidak dapat menghapus sesi.')
+  const x=await r.json()
+  end()
+  localStorage.setItem('sikad-logout',Date.now())
+  if(!x.revoked)alert('Cookie lokal dihapus. Pencabutan sesi di Supabase belum terkonfirmasi.')
+ }catch{alert('Belum berhasil keluar. Sambungkan internet dan klik Keluar kembali.')}
+}
 async function call(path,body,file=false){
- let r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
- if(r.status===401&&token){location.reload();throw Error('Sesi berakhir')}
+ let r=await request(path,body)
+ if(r.status===401){
+  if(await session())r=await request(path,body)
+  if(r.status===401){end();throw Error('Sesi berakhir. Masuk kembali.')}
+ }
  if(!r.ok)throw Error(await r.json())
  return file?r.blob():r.json()
 }
-export async function login(email,password){
- let x=await call('login',{email,password});token=x.token
- setTimeout(()=>location.reload(),x.ttl*1000)
+export function login(email,password,remember){
+ return sessionLock(async()=>{
+  let r=await request('login',{email,password,remember})
+  if(!r.ok)throw Error(await r.json())
+  return r.json()
+ })
 }
 export function access(book){return call('book?book='+book)}
 export async function append(book,n,e){

@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {BookOpen,Printer,Search,CheckCircle2} from 'lucide-react'
 const lessons=[
 ['Mulai','Masuk dan pilih buku',0,[
-'Masuk dengan akun bendahara yang ditetapkan. Pada layar kecil gunakan tombol ☰ untuk membuka menu. Jika sesi berakhir, masuk kembali dan periksa Riwayat sebelum mengulang transaksi.',
+'Masuk dengan akun bendahara yang ditetapkan. Pada layar kecil gunakan tombol ☰ untuk membuka menu. Memuat ulang halaman mempertahankan sesi aktif. Gunakan Ingat saya hanya di perangkat pribadi. Jika sesi berakhir, masuk kembali dan periksa Riwayat sebelum mengulang transaksi.',
 'Pilih tahun buku di bagian atas, lalu pilih bulan yang akan dikerjakan. Buku uji dimulai kosong. Gunakan identitas, nilai dan dokumen fiktif tanpa informasi pasien.',
 'Tahun dan bulan mengendalikan tampilan laporan. Saat berganti tahun, saldo awal, pagu dan daftar penyedia dikelola terpisah.']],
 ['Mulai','Isi saldo awal satu kali',0,[
@@ -39,7 +39,7 @@ const lessons=[
 'Bandingkan BKU dengan saldo rekening koran serta uang tunai fisik. Periksa transaksi tanpa arsip, pajak dan panjar. Di Tutup buku pilih Periksa kas dan bank, isi posisi akhir bulan, pemeriksa dan catatan.',
 'Bila ada selisih, telusuri mutasi, pembatalan, pajak dan tanggal. Jangan mengubah saldo aktual agar tampak cocok. Cetak Berita acara dari Laporan setelah diperiksa.',
 'Pilih Pengaturan lalu Cadangkan buku. JSON memuat lampiran dan belum terenkripsi. Simpan secara aman dan jangan kirim lewat chat. Impor hanya untuk cadangan versi uji 0.4 ke tahun yang sama dan masih kosong, maksimal 500 catatan dan 16 MB.',
-'Tutup berurutan sejak bulan awal hanya setelah selesai mengecek. Bulan terkunci permanen untuk akun ini. Lewati penguncian saat masih mencoba koreksi. Setelah bekerja, klik Keluar.']]
+'Tutup berurutan sejak bulan awal hanya setelah selesai mengecek. Bulan terkunci permanen untuk akun ini. Lewati penguncian saat masih mencoba koreksi. Setelah bekerja, klik Keluar saat masih online. Untuk memasang aplikasi gunakan Pasang SIKAD di Pengaturan. Di Safari iPhone, pilih Bagikan lalu Tambahkan ke Layar Utama.']]
 ]
 export function Guide({go,standalone=false}){
  const [query,set]=useState('')

@@ -1,0 +1,11 @@
+{
+ "id":"/","name":"SIKAD • Bendahara RSUD dr. Achmad Diponegoro",
+ "short_name":"SIKAD","lang":"id","start_url":"/","scope":"/",
+ "display":"standalone","background_color":"#f4f7f9","theme_color":"#075f57",
+ "description":"Buku kas dan arsip Bendahara Pengeluaran BLUD RSUD dr. Achmad Diponegoro Putussibau",
+ "icons":[
+  {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
+  {"src":"/maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ]
+}

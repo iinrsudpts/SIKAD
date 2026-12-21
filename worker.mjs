@@ -1,3 +1,4 @@
+import {authorize} from './session.mjs'
 import {apply} from './core.mjs'
 const json=(x,status=200)=>Response.json(x,{status,headers:{'cache-control':'private, no-store','X-Content-Type-Options':'nosniff'}})
 const uuid=/^[a-f0-9-]{36}$/i
@@ -16,6 +17,8 @@ async function run(req,env){
  if(!path.startsWith('/api/')){
  let r=await env.ASSETS.fetch(req)
  let h=new Headers(r.headers)
+ h.set('Cache-Control','no-cache')
+ if(path==='/manifest.webmanifest')h.set('Content-Type','application/manifest+json')
  h.set('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
  h.set('X-Content-Type-Options','nosniff');h.set('Referrer-Policy','no-referrer')
  return new Response(r.body,{status:r.status,headers:h})
@@ -24,18 +27,9 @@ async function run(req,env){
  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base)||!pub||!secret||!uuid.test(user))return json('Konfigurasi server belum lengkap.',503)
  if(req.method==='POST'&&(req.headers.get('origin')!==origin||!req.headers.get('content-type')?.startsWith('application/json')))return json('Permintaan ditolak',403)
  let auth=(route,opts={})=>fetch(base+'/auth/v1/'+route,{...opts,headers:{apikey:pub,'Content-Type':'application/json',...opts.headers}})
- let token=req.headers.get('authorization')
- if(path==='/api/login'&&req.method==='POST'){
- let {email,password}=await req.json()
- let r=await auth('token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})})
- if(!r.ok)return json('Masuk gagal. Periksa akun atau coba lagi nanti.',401)
- let x=await r.json()
- if(x.user?.id!==user)return json('Akun tidak diizinkan.',403)
- return json({token:x.access_token,ttl:x.expires_in})
- }
- if(!token?.startsWith('Bearer '))return json('Silakan masuk.',401)
- let info=await auth('user',{headers:{Authorization:token}})
- if(!info.ok||(await info.json()).id!==user)return json('Sesi berakhir. Masuk kembali.',401)
+ if(req.headers.get('x-sikad')!=='1')return json('Permintaan ditolak',403)
+ const response=await authorize(req,path,user,auth,json)
+ if(response)return response
  let book=q.get('book')
  if(!/^20\d\d$/.test(book))return json('Periksa tahun.',400)
  let admin=(p,opts={})=>fetch(base+p,{...opts,headers:{apikey:secret,...opts.headers}})
